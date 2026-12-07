@@ -7,10 +7,11 @@ enum class RoomTypeEnum {
     CORRIDOR,
     QUARTER,
     BRIDGE,
+    AIRLOCK,
 };
 
 // Not the end of the world if this is not updated, but it should be
-const size_t AMOUNT_OF_ROOM_TYPES = static_cast<size_t>(RoomTypeEnum::BRIDGE) + 1;
+const size_t AMOUNT_OF_ROOM_TYPES = static_cast<size_t>(RoomTypeEnum::AIRLOCK) + 1;
 
 class RoomType {
 public:

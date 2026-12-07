@@ -21,7 +21,7 @@ TEST(PathfindNextRoom_RoomType, AdjacentToStart) {
   auto nextRoom = util::pathfind::nextRoom(roomIds.at(0), RoomTypeEnum::BRIDGE, {}, {}, {});
 
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), roomIds.at(1));
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), roomIds.at(1));
 }
 
 TEST(PathfindNextRoom_RoomType, StraightLine) {
@@ -45,7 +45,7 @@ TEST(PathfindNextRoom_RoomType, StraightLine) {
   auto nextRoom = util::pathfind::nextRoom(roomIds.at(0), RoomTypeEnum::BRIDGE, {}, {}, {});
 
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), roomIds.at(1));
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), roomIds.at(1));
 }
 
 TEST(PathfindNextRoom_RoomType, AlreadyArrived) {
@@ -70,7 +70,7 @@ TEST(PathfindNextRoom_RoomType, AlreadyArrived) {
 
   auto nextRoom = util::pathfind::nextRoom(roomIds.at(0), RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), roomIds.at(0));
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), roomIds.at(0));
 }
 
 TEST(PathfindNextRoom_RoomType, StraightLineOf4Rooms) {
@@ -100,7 +100,7 @@ TEST(PathfindNextRoom_RoomType, StraightLineOf4Rooms) {
 
   auto nextRoom = util::pathfind::nextRoom(roomIds.at(0), RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), roomIds.at(1));
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), roomIds.at(1));
 }
 
 TEST(PathfindNextRoom_RoomType, CannotReach_1) {
@@ -182,7 +182,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_1) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_2);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_2);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_2) {
@@ -221,7 +221,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_2) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_2);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_2);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_3) {
@@ -260,7 +260,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_3) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_2);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_2);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_4) {
@@ -299,7 +299,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween2Paths_4) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_3);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_3);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween3Paths_1) {
@@ -337,7 +337,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween3Paths_1) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_3);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_3);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween3Paths_2) {
@@ -387,7 +387,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween3Paths_2) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_4);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_4);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween3Paths_3) {
@@ -437,7 +437,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween3Paths_3) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_4);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_4);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween3PathsWith2PathOfSameLength_1) {
@@ -537,7 +537,7 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween3PathsWith2PathOfSameLength_2) {
 
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
-  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value(), room_6);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_6);
 }
 
 TEST(PathfindNextRoom_RoomType, ShortestBetween2PathsOfSameLength_1) {
@@ -569,4 +569,47 @@ TEST(PathfindNextRoom_RoomType, ShortestBetween2PathsOfSameLength_1) {
   auto nextRoom = util::pathfind::nextRoom(room_1, RoomTypeEnum::BRIDGE, {}, {}, {});
   ASSERT_TRUE(nextRoom.nextRoomId);
   ASSERT_TRUE(nextRoom.nextRoomId.value() == room_2 || nextRoom.nextRoomId.value() == room_3);
+}
+
+TEST(PathfindNextRoom_RoomType, OutsideGoingInside) {
+  size_t crewCapacity = 15, storageCapacity = 5, size = 30;
+
+  auto &createRoom = GameState::getInstance().getEventManager()->getCreateRoomEvent();
+  size_t room_1 = createRoom.createRoom("test room 1", crewCapacity, storageCapacity, size, RoomTypeEnum::MEDBAY, {}).value();
+  size_t room_2 = createRoom.createRoom("test room 2", crewCapacity, storageCapacity, size, RoomTypeEnum::CORRIDOR, {}).value();
+  size_t room_3 = createRoom.createRoom("test room 3", crewCapacity, storageCapacity, size, RoomTypeEnum::AIRLOCK, {}).value();
+
+  auto &addAdjacent = GameState::getInstance().getEventManager()->getRoomAddAdjacentRoomEvent();
+
+  RoomAddAdjacentRoomPayload payload_1 = {room_1, room_2};
+  addAdjacent.emitEvent(payload_1);
+
+  RoomAddAdjacentRoomPayload payload_2 = {room_2, room_3};
+  addAdjacent.emitEvent(payload_2);
+
+  auto nextRoom = util::pathfind::nextRoom(std::nullopt, RoomTypeEnum::MEDBAY, {}, {}, {});
+
+  ASSERT_TRUE(nextRoom.nextRoomId);
+  ASSERT_DOUBLE_EQ(nextRoom.nextRoomId.value().value(), room_3);
+}
+
+TEST(PathfindNextRoom_RoomType, OutsideNoWayInside) {
+  size_t crewCapacity = 15, storageCapacity = 5, size = 30;
+
+  auto &createRoom = GameState::getInstance().getEventManager()->getCreateRoomEvent();
+  size_t room_1 = createRoom.createRoom("test room 1", crewCapacity, storageCapacity, size, RoomTypeEnum::MEDBAY, {}).value();
+  size_t room_2 = createRoom.createRoom("test room 2", crewCapacity, storageCapacity, size, RoomTypeEnum::CORRIDOR, {}).value();
+  size_t room_3 = createRoom.createRoom("test room 3", crewCapacity, storageCapacity, size, RoomTypeEnum::CORRIDOR, {}).value();
+
+  auto &addAdjacent = GameState::getInstance().getEventManager()->getRoomAddAdjacentRoomEvent();
+
+  RoomAddAdjacentRoomPayload payload_1 = {room_1, room_2};
+  addAdjacent.emitEvent(payload_1);
+
+  RoomAddAdjacentRoomPayload payload_2 = {room_2, room_3};
+  addAdjacent.emitEvent(payload_2);
+
+  auto nextRoom = util::pathfind::nextRoom(std::nullopt, RoomTypeEnum::MEDBAY, {}, {}, {});
+
+  ASSERT_FALSE(nextRoom.nextRoomId);
 }

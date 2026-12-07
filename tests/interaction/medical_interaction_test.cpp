@@ -2,6 +2,8 @@
 #include <gtest/gtest.h>
 #include <optional>
 #include "corridor.hpp"
+#include "airlock.hpp"
+#include "crew_member_moved_event.hpp"
 #include "crew_member_skill_updated_event.hpp"
 #include "event_manager.hpp"
 #include "game_state.hpp"
@@ -255,4 +257,145 @@ TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergencyMedbayUnreachable) {
     medicalInteraction.tick();
 
     ASSERT_FALSE(util::getCrewMember(injured));
+}
+
+TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergencyOutsideOfShip) {
+    BASIC_SETUP
+
+    util::getRoom(room_1).value()->setRoomType(Airlock());
+
+    size_t minimalMedicalLevel = 5;
+    bool canMove = true;
+    bool isMedbayRequired = true;
+    std::optional<size_t> ticksBeforeDeath = 10;
+    Injury injury = Injury::UNSPECIFIED;
+
+    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+
+    CrewMemberMovedPayload movePayload = {injured, room_1, std::nullopt};
+    GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(movePayload);
+    
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 7);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+}
+
+TEST(MedicalInteraction, CannotMoveMedbayRequiredWithEmergencyOutsideOfShip) {
+    BASIC_SETUP
+
+    util::getRoom(room_1).value()->setRoomType(Airlock());
+
+    size_t minimalMedicalLevel = 5;
+    bool canMove = false;
+    bool isMedbayRequired = true;
+    std::optional<size_t> ticksBeforeDeath = 10;
+    Injury injury = Injury::UNSPECIFIED;
+
+    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+
+    CrewMemberMovedPayload movePayload = {injured, room_1, std::nullopt};
+    GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(movePayload);
+    
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+
+    medicalInteraction.tick();
+
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+
+    medicalInteraction.tick();
+
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 7);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_2);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 6);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 5);
+
+    medicalInteraction.tick();
+
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+}
+
+TEST(MedicalInteraction, CannotMoveMedbayNotRequiredWithEmergencyOutsideOfShip) {
+    BASIC_SETUP
+
+    util::getRoom(room_1).value()->setRoomType(Airlock());
+
+    size_t minimalMedicalLevel = 5;
+    bool canMove = false;
+    bool isMedbayRequired = false;
+    std::optional<size_t> ticksBeforeDeath = 10;
+    Injury injury = Injury::UNSPECIFIED;
+
+    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+
+    CrewMemberMovedPayload movePayload = {injured, room_1, std::nullopt};
+    GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(movePayload);
+    
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+
+    medicalInteraction.tick();
+
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+
+    medicalInteraction.tick();
+
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
+    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+
+    medicalInteraction.tick();
+
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
+    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
 }

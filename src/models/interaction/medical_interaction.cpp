@@ -61,14 +61,14 @@ void MedicalInteraction::tick() {
             return;
         }
         // TODO: handle case where injured is not in a room
-        std::optional<size_t> nextRoomId = util::pathfind::nextRoom(injuredCrewMember.value()->getCurrentRoomId().value(), RoomTypeEnum::MEDBAY, {},{},{}).nextRoomId;
+        auto nextRoomId = util::pathfind::nextRoom(injuredCrewMember.value()->getCurrentRoomId(), RoomTypeEnum::MEDBAY, {},{},{}).nextRoomId;
         if (nextRoomId) {
             auto injuredCrewMember = util::getCrewMember(this->injuredCrewMemberId);
             if (!injuredCrewMember) {
                 // TODO: delete interaction
                 return;
             }
-            CrewMemberMovedPayload payload = {this->injuredCrewMemberId, injuredCrewMember.value()->getCurrentRoomId(), nextRoomId};
+            CrewMemberMovedPayload payload = {this->injuredCrewMemberId, injuredCrewMember.value()->getCurrentRoomId(), nextRoomId.value()};
             GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(payload);
         }
     }
@@ -97,11 +97,11 @@ void MedicalInteraction::tick() {
             if (healerRoom == injuredRoom) {
                 if (this->isMedbayRequired) {
                     auto optionalHealerRoom = util::getRoom(injuredRoom);
-                    if (!optionalHealerRoom) {
+                    if (healerRoom && !optionalHealerRoom) {
                         if (this->ticksBeforeDeath) ticksBeforeDeath.value()--;
                         return;
                     }
-                    if (optionalHealerRoom.value()->getType() == RoomTypeEnum::MEDBAY) {
+                    if (healerRoom && optionalHealerRoom.value()->getType() == RoomTypeEnum::MEDBAY) {
                         // TODO: heal the injured and delete the interaction
                         this->ticksBeforeDeath.reset();
                         this->healerCrewMemberId.reset();
@@ -109,12 +109,12 @@ void MedicalInteraction::tick() {
                     }
                     else {
                         // TODO: handle case where injured is not in a room
-                        std::optional<size_t> nextRoomId = util::pathfind::nextRoom(healerRoom.value(), RoomTypeEnum::MEDBAY, {},{},{}).nextRoomId;
+                        auto nextRoomId = util::pathfind::nextRoom(healerRoom, RoomTypeEnum::MEDBAY, {},{},{}).nextRoomId;
                         if (nextRoomId) {
-                            CrewMemberMovedPayload injuredPayload = {this->injuredCrewMemberId, injuredRoom, nextRoomId};
+                            CrewMemberMovedPayload injuredPayload = {this->injuredCrewMemberId, injuredRoom, nextRoomId.value()};
                             GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(injuredPayload);
                             assert(this->healerCrewMemberId);
-                            CrewMemberMovedPayload healerPayload = {this->healerCrewMemberId.value(), healerRoom, nextRoomId};
+                            CrewMemberMovedPayload healerPayload = {this->healerCrewMemberId.value(), healerRoom, nextRoomId.value()};
                             GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(healerPayload);
                         }
                     }
@@ -127,9 +127,9 @@ void MedicalInteraction::tick() {
                 }
             }
             else {
-                std::optional<size_t> nextRoomId = util::pathfind::nextRoom(healerRoom.value(), injuredRoom.value(), {},{},{}).nextRoomId;
+                auto nextRoomId = util::pathfind::nextRoom(healerRoom, injuredRoom, {},{},{}).nextRoomId;
                 if (nextRoomId) {
-                    CrewMemberMovedPayload payload = {this->healerCrewMemberId.value(), healerRoom, nextRoomId};
+                    CrewMemberMovedPayload payload = {this->healerCrewMemberId.value(), healerRoom, nextRoomId.value()};
                     GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(payload);
                 }
             }

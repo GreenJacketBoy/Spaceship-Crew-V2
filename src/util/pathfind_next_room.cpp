@@ -1,15 +1,18 @@
 #include "pathfind_next_room.hpp"
 #include "get_room.hpp"
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <qdebug.h>
 #include <qlogging.h>
 #include <stdexcept>
 #include <utility>
+#include "get_room_list.hpp"
 #include "room.hpp"
 #include "room_type.hpp"
 
 util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId, size_t destinationRoomId, std::unordered_map<size_t, size_t> &&roomNodes, std::unordered_set<size_t> &&visited, std::unordered_map<size_t, size_t> &&unvisited) {
+    const char * room_not_found = "Room not found";
     struct NextRoom {
         size_t id;
         size_t weight;
@@ -44,7 +47,7 @@ util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId,
             std::move(roomNodes),
             std::move(visited),
             std::move(unvisited),
-            std::nullopt,
+            std::unexpected<const char *>(room_not_found),
         };
         size_t currentRoomSize = optionalCurrentRoom.value()->getSize();
         if (currentRoomId == startRoomId) { // TODO: race condition
@@ -95,7 +98,7 @@ util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId,
                 std::move(roomNodes),
                 std::move(visited),
                 std::move(unvisited),
-                std::nullopt,
+                std::unexpected<const char *>(room_not_found),
             };
             roomNodes.insert_or_assign(adjacentRoomId, currentRoomSize + optionalAdjacentRoom.value()->getSize());
             unvisited.insert_or_assign(adjacentRoomId, optionalCurrentRoomUnvisitedValue ? optionalCurrentRoomUnvisitedValue.value() : adjacentRoomId);
@@ -108,11 +111,12 @@ util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId,
         std::move(roomNodes),
         std::move(visited),
         std::move(unvisited),
-        nextRoom ? std::make_optional(nextRoom.value().id) : std::nullopt,
+        nextRoom ? std::expected<std::optional<size_t>, const char *>(nextRoom.value().id) : std::unexpected<const char *>(room_not_found),
     };
 }
 
 util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId, RoomTypeEnum destinationRoomType, std::unordered_map<size_t, size_t> &&roomNodes, std::unordered_set<size_t> &&visited, std::unordered_map<size_t, size_t> &&unvisited) {
+    const char * room_not_found = "Room not found";
     struct NextRoom {
         size_t id;
         size_t weight;
@@ -148,7 +152,7 @@ util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId,
             std::move(roomNodes),
             std::move(visited),
             std::move(unvisited),
-            std::nullopt,
+            std::unexpected<const char *>(room_not_found),
         };
         size_t currentRoomSize = optionalCurrentRoom.value()->getSize();
         if (currentRoomId == startRoomId) { // TODO: race condition
@@ -200,7 +204,7 @@ util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId,
                 std::move(roomNodes),
                 std::move(visited),
                 std::move(unvisited),
-                std::nullopt,
+                std::unexpected<const char *>(room_not_found),
             };
             roomNodes.insert_or_assign(adjacentRoomId, currentRoomSize + optionalAdjacentRoom.value()->getSize());
             unvisited.insert_or_assign(adjacentRoomId, optionalCurrentRoomUnvisitedValue ? optionalCurrentRoomUnvisitedValue.value() : adjacentRoomId);
@@ -213,6 +217,36 @@ util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(size_t startRoomId,
         std::move(roomNodes),
         std::move(visited),
         std::move(unvisited),
-        nextRoom ? std::make_optional(nextRoom.value().id) : std::nullopt,
+        nextRoom ? std::expected<std::optional<size_t>, const char *>(nextRoom.value().id) : std::unexpected<const char *>(room_not_found),
     };
+}
+
+std::expected<size_t, const char *> util::pathfind::randomAirlock() {
+    auto roomList = util::getRoomList();
+    if (roomList) {
+        for (const auto &[id, room] : *roomList.value()) {
+            if (room->getType() == RoomTypeEnum::AIRLOCK) return id;
+        }
+    }
+    
+    return std::unexpected<const char *>("No Airlock found");
+}
+
+util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(std::optional<size_t> optionalStartRoomId, std::optional<size_t> optionalDestinationRoomId, std::unordered_map<size_t, size_t> &&roomNodes, std::unordered_set<size_t> &&visited, std::unordered_map<size_t, size_t> &&unvisited) {
+    if (!optionalStartRoomId && !optionalDestinationRoomId) return {std::move(roomNodes), std::move(visited), std::move(unvisited), std::nullopt};
+    if (optionalStartRoomId && optionalDestinationRoomId) return util::pathfind::nextRoom(optionalStartRoomId.value(), optionalDestinationRoomId.value(), std::move(roomNodes), std::move(visited), std::move(unvisited));
+    if (optionalDestinationRoomId) return {std::move(roomNodes), std::move(visited), std::move(unvisited), util::pathfind::randomAirlock()};
+    size_t startRoomId = optionalStartRoomId.value();
+    auto optionalStartRoom = util::getRoom(startRoomId);
+    if (!optionalStartRoom) 
+        return {std::move(roomNodes), std::move(visited), std::move(unvisited), std::unexpected<const char *>("No ID tied to start room anymore")};
+    if (optionalStartRoom.value()->getType() == RoomTypeEnum::AIRLOCK)
+        return {std::move(roomNodes), std::move(visited), std::move(unvisited), std::nullopt};
+    
+    return util::pathfind::nextRoom(startRoomId, RoomTypeEnum::AIRLOCK, std::move(roomNodes), std::move(visited), std::move(unvisited));
+}
+
+util::pathfind::NextRoomReturnValue util::pathfind::nextRoom(std::optional<size_t> optionalStartRoomId, RoomTypeEnum destinationRoomType, std::unordered_map<size_t, size_t> &&roomNodes, std::unordered_set<size_t> &&visited, std::unordered_map<size_t, size_t> &&unvisited) {
+    if (optionalStartRoomId) return util::pathfind::nextRoom(optionalStartRoomId.value(), destinationRoomType, std::move(roomNodes), std::move(visited), std::move(unvisited));
+    return {std::move(roomNodes), std::move(visited), std::move(unvisited), util::pathfind::randomAirlock()};
 }
