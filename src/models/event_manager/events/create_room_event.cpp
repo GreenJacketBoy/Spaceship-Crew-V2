@@ -5,8 +5,11 @@
 #include "room_type.hpp"
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <qhashfunctions.h>
 #include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 void CreateRoomEvent::emitEvent(size_t &roomId) {
@@ -15,18 +18,51 @@ void CreateRoomEvent::emitEvent(size_t &roomId) {
     }
 }
 
-void CreateRoomEvent::createRoom(
+std::optional<size_t> CreateRoomEvent::createRoom(
+    std::string &&name,
+    size_t crewCapacity,
+    size_t storageCapacity,
+    size_t size,
+    RoomTypeEnum type,
+    const std::vector<size_t> &adjacentRoomsIds
+) {
+    auto room = std::unique_ptr<Room>(new Room(
+        std::move(name),
+        crewCapacity,
+        storageCapacity,
+        size,
+        type,
+        {}
+    ));
+
+    size_t roomId = room->getId();
+
+    for (size_t adjacentRoomId : adjacentRoomsIds) {
+        // TODO: race condition
+        auto optionalRoom = util::getRoom(adjacentRoomId);
+        if (!optionalRoom) continue;
+        optionalRoom.value()->addAdjacentRoom(roomId);
+        room->addAdjacentRoom(adjacentRoomId);
+    }
+
+    // TODO: Race condition
+    auto optionalRoomList = util::getRoomList();
+    if (!optionalRoomList) return std::nullopt;
+    optionalRoomList.value()->insert({roomId, std::move(room)});
+
+    this->emitEvent(roomId);
+
+    return roomId;
+}
+
+std::optional<size_t> CreateRoomEvent::createRoom(
     QString name,
     QString crewCapacity,
     QString storageCapacity,
     QString size,
     RoomTypeEnum type,
     QList<size_t> *adjacentRoomsIds
-) {
-    auto optionalRoomMap = util::getRoomList();
-    if (!optionalRoomMap) return;
-    auto roomMap = optionalRoomMap.value();
-    
+) { 
     size_t crewCapacityNumber = -1;
     size_t storageCapacityNumber = -1;
     size_t sizeNumber = -1;
@@ -45,25 +81,15 @@ void CreateRoomEvent::createRoom(
     for (size_t roomId : *adjacentRoomsIds) {
         auto optionalRoom = util::getRoom(roomId);
         if (!optionalRoom) continue;
-        roomPointers.push_back(optionalRoom.value());
         roomIdsAsVector.push_back(roomId);
     }
 
-    auto room = std::unique_ptr<Room>(new Room(
+    return this->createRoom(
         name.toStdString(),
         crewCapacityNumber,
         storageCapacityNumber,
         sizeNumber,
         type,
         roomIdsAsVector
-    ));
-
-    size_t roomId = room->getId();
-    roomMap->insert({roomId, std::move(room)});
-
-    for (auto adjacentRoom : roomPointers) {
-        adjacentRoom->getAdjacentRooms().insert(roomId);
-    }
-
-    this->emitEvent(roomId);
+    );
 }

@@ -3,11 +3,12 @@ add_executable(spaceship_test
     room_test.cpp
     crew_member_test.cpp
     skill_test.cpp
-    event/engineering_event_test.cpp
-    event/medical_event_test.cpp
     space_ship_test.cpp
     event_manager_test.cpp
     skills_lookup_test.cpp
+    pathfind_test.cpp
+    pathfind_room_type_test.cpp
+    interaction/medical_interaction_test.cpp
 )
 
 find_package(GTest REQUIRED) # Find GTest

@@ -17,6 +17,11 @@ void RoomDeletedEvent::emitEvent(size_t &roomId) {
 
     room->handleRoomDeleted(roomId);
 
+    for (size_t adjacentRoomId : room->getAdjacentRooms()) {
+        auto optionalAdjacentRoom = util::getRoom(adjacentRoomId);
+        if (optionalAdjacentRoom) optionalAdjacentRoom.value()->removeAdjacentRoom(roomId);
+    }
+
     for (auto subscriber : this->subscribers) {
         subscriber->handleRoomDeleted(roomId);
     }

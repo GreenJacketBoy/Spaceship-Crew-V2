@@ -18,6 +18,7 @@
 #include "get_room.hpp"
 #include "q_variant_special_type.hpp"
 #include "room.hpp"
+#include "room_add_adjacent_room_event.hpp"
 #include "room_type.hpp"
 #include "selected_entities_map.hpp"
 #include "skill.hpp"
@@ -530,11 +531,15 @@ TEST(EventManager, DeleteRoom) {
     ASSERT_DOUBLE_EQ(room1->getCrewMembersInRoom().size(), 0);
     ASSERT_DOUBLE_EQ(room2->getCrewMembersInRoom().size(), 1);
 
+    RoomAddAdjacentRoomPayload adjacentPayload = {room1Id, room2Id};
+    gameState.getEventManager()->getRoomAddAdjacentRoomEvent().emitEvent(adjacentPayload);
+
     // delete room 2
     gameState.getEventManager()->getRoomDeletedEvent().emitEvent(room2Id);
 
     ASSERT_FALSE(crewMember1->getCurrentRoomId());
     ASSERT_FALSE(crewMember2->getCurrentRoomId());
     ASSERT_DOUBLE_EQ(room1->getCrewMembersInRoom().size(), 0);
+    ASSERT_DOUBLE_EQ(room1->getAdjacentRooms().size(), 0);
     ASSERT_FALSE(util::getRoom(room2Id));
 }

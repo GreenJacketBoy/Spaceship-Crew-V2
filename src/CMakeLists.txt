@@ -9,6 +9,7 @@ add_library(SpaceshipCrewV2_Lib
         models/space_ship/q_models/room_list_model.cpp
         models/space_ship/q_models/crew_list_model.cpp
         models/game_state/game_state.cpp
+        models/interaction/medical_interaction.cpp
         models/event_manager/events/create_crew_member_event.cpp
         models/event_manager/events/create_room_event.cpp
         models/event_manager/events/room_selected_event.cpp
@@ -50,6 +51,7 @@ add_library(SpaceshipCrewV2_Lib
         util/get_room_list.cpp
         util/get_crew_list.cpp
         util/get_crew_member.cpp
+        util/pathfind_next_room.cpp
         models/skills_lookup/skills_lookup.cpp
 )
 
@@ -70,6 +72,8 @@ target_include_directories(SpaceshipCrewV2_Lib
         models/event_manager/events
         models/event_manager/events/room_info
         models/game_state
+        models/interaction
+        models/tickable
         qml/q_models
 )
 
