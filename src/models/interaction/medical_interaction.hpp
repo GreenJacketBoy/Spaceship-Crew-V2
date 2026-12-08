@@ -1,6 +1,7 @@
 #ifndef MEDICAL_INTERACTION_HPP
 #define MEDICAL_INTERACTION_HPP
 
+#include "interaction_identifier.hpp"
 #include "interaction_template.hpp"
 #include <cstddef>
 #include <optional>
@@ -23,10 +24,12 @@ public:
     );
 
     /** method to be called at each game tick */
-    void tick();
+    void tick() override;
     const auto &getTicksBeforeDeath() const { return ticksBeforeDeath; }
-    
+    inline size_t getId() const override { return this->interactionIndentifier.getId(); }
+
 private:
+    InteractionIdentifier interactionIndentifier; // auto unique id for all Interactions without inheritance
     size_t injuredCrewMemberId{};
     size_t minimalMedicalLevel{};
     bool canMove{};
@@ -34,9 +37,6 @@ private:
     std::optional<size_t> ticksBeforeDeath;
     Injury injury{};
     std::optional<size_t> healerCrewMemberId{};
-
-private: 
-    
 };
 
 #endif // !MEDICAL_INTERACTION_HPP

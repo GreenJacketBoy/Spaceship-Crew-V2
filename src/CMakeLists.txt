@@ -10,6 +10,7 @@ add_library(SpaceshipCrewV2_Lib
         models/space_ship/q_models/crew_list_model.cpp
         models/game_state/game_state.cpp
         models/interaction/medical_interaction.cpp
+        models/interaction/interaction_manager.cpp
         models/event_manager/events/create_crew_member_event.cpp
         models/event_manager/events/create_room_event.cpp
         models/event_manager/events/room_selected_event.cpp

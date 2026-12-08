@@ -1,6 +1,7 @@
 #ifndef GAME_STATE_HPP
 #define GAME_STATE_HPP
 
+#include "interaction_manager.hpp"
 #include "skills_lookup.hpp"
 #include "crew_member_details_add_skill_map.hpp"
 #include "edit_info_crew_member_details_map.hpp"
@@ -59,6 +60,7 @@ public:
     inline auto &getCrewMemberDetailsAddSkillMap() { return this->crewMemberDetailsAddSkillMap; }
     inline auto &getRoomDetailsEditAdjacentRoomsMap() { return this->roomDetailsEditAdjacentRoomsMap; }
     inline auto &getSkillsLookup() { return this->skillsLookup; }
+    inline auto &getInteractionManager() { return this->interactionManager; }
 
     void triggerSubscriptions();
 
@@ -68,6 +70,7 @@ private:
     const std::unique_ptr<std::optional<SpaceShip>> spaceShip = std::unique_ptr<std::optional<SpaceShip>>(new std::optional<SpaceShip>(SpaceShip("Antarctica", "Fr", {}, {})));
 
     const std::unique_ptr<EventManager>  eventManager = std::make_unique<EventManager>();
+    const std::unique_ptr<InteractionManager> interactionManager = std::make_unique<InteractionManager>();
     const std::unique_ptr<RoomTypeModel> roomTypeModel = std::make_unique<RoomTypeModel>();
     const std::unique_ptr<RoomListModel> roomListModel = std::make_unique<RoomListModel>();
     const std::unique_ptr<CrewListModel> crewListModel = std::make_unique<CrewListModel>();

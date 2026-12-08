@@ -399,3 +399,5 @@ TEST(MedicalInteraction, CannotMoveMedbayNotRequiredWithEmergencyOutsideOfShip) 
     ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
     ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
 }
+
+// These tests don't test if it is correctly removed from the InteractionManager's active Interactions when added using it

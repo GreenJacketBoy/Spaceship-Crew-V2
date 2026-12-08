@@ -1,3 +1,4 @@
+#include "delete_interaction.hpp"
 #include "medical_interaction.hpp"
 #include "crew_member_moved_event.hpp"
 #include "game_state.hpp"
@@ -51,13 +52,14 @@ void MedicalInteraction::tick() {
         if (this->healerCrewMemberId) healerCrewMemberId = std::nullopt;
         auto injuredCrewMember = util::getCrewMember(this->injuredCrewMemberId);
         if (!injuredCrewMember) {
-            // TODO: delete interaction
+            util::deleteInteraction(this->getId()); // TODO: race condition
             return;
         }
         auto currentRoom = util::getRoom(injuredCrewMember.value()->getCurrentRoomId());
         if (currentRoom && currentRoom.value()->getType() == RoomTypeEnum::MEDBAY) {
-            // TODO: heal the injured and delete interaction
+            // TODO: heal the injured
             this->ticksBeforeDeath.reset();
+            util::deleteInteraction(this->getId()); // TODO: race condition
             return;
         }
         // TODO: handle case where injured is not in a room
@@ -65,7 +67,7 @@ void MedicalInteraction::tick() {
         if (nextRoomId) {
             auto injuredCrewMember = util::getCrewMember(this->injuredCrewMemberId);
             if (!injuredCrewMember) {
-                // TODO: delete interaction
+                util::deleteInteraction(this->getId()); // TODO: race condition
                 return;
             }
             CrewMemberMovedPayload payload = {this->injuredCrewMemberId, injuredCrewMember.value()->getCurrentRoomId(), nextRoomId.value()};
@@ -83,7 +85,7 @@ void MedicalInteraction::tick() {
         if (this->healerCrewMemberId) {
             auto optionalInjured = util::getCrewMember(this->injuredCrewMemberId);
             if (!optionalInjured) {
-                // TODO: delete interaction
+                util::deleteInteraction(this->getId()); // TODO: race condition
                 return;
             }
             auto optionalHealer = util::getCrewMember(this->healerCrewMemberId.value());
@@ -102,13 +104,13 @@ void MedicalInteraction::tick() {
                         return;
                     }
                     if (healerRoom && optionalHealerRoom.value()->getType() == RoomTypeEnum::MEDBAY) {
-                        // TODO: heal the injured and delete the interaction
+                        // TODO: heal the injured
                         this->ticksBeforeDeath.reset();
                         this->healerCrewMemberId.reset();
+                        util::deleteInteraction(this->getId()); // TODO: race condition
                         return;
                     }
                     else {
-                        // TODO: handle case where injured is not in a room
                         auto nextRoomId = util::pathfind::nextRoom(healerRoom, RoomTypeEnum::MEDBAY, {},{},{}).nextRoomId;
                         if (nextRoomId) {
                             CrewMemberMovedPayload injuredPayload = {this->injuredCrewMemberId, injuredRoom, nextRoomId.value()};
@@ -120,9 +122,10 @@ void MedicalInteraction::tick() {
                     }
                 }
                 else {
-                    // TODO: heal the injured and delete the interaction
+                    // TODO: heal the injured
                     this->ticksBeforeDeath.reset();
                     this->healerCrewMemberId.reset();
+                    util::deleteInteraction(this->getId()); // TODO: race condition
                     return;
                 }
             }
