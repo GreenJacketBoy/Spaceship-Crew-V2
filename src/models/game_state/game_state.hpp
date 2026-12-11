@@ -26,6 +26,7 @@
 #include "skills_list_create_crew_member_model.hpp"
 #include "space_ship.hpp"
 #include "crew_member_in_room_details.hpp"
+#include "status_crew_member_details_model.hpp"
 #include <memory>
 #include <optional>
 
@@ -61,6 +62,7 @@ public:
     inline auto &getRoomDetailsEditAdjacentRoomsMap() { return this->roomDetailsEditAdjacentRoomsMap; }
     inline auto &getSkillsLookup() { return this->skillsLookup; }
     inline auto &getInteractionManager() { return this->interactionManager; }
+    inline auto &getStatusCrewMemberDetailsModel() { return this->statusCrewMemberDetailsModel; }
 
     void triggerSubscriptions();
 
@@ -93,6 +95,7 @@ private:
     const std::unique_ptr<CrewMemberDetailsAddSkillMap> crewMemberDetailsAddSkillMap = std::make_unique<CrewMemberDetailsAddSkillMap>();
     const std::unique_ptr<RoomDetailsEditAdjacentRoomsMap> roomDetailsEditAdjacentRoomsMap = std::make_unique<RoomDetailsEditAdjacentRoomsMap>();
     const std::unique_ptr<SkillsLookup> skillsLookup = std::make_unique<SkillsLookup>();
+    const std::unique_ptr<StatusCrewMemberDetailsModel> statusCrewMemberDetailsModel = std::make_unique<StatusCrewMemberDetailsModel>();
 };
 
 #endif // !GAME_STATE_HPP

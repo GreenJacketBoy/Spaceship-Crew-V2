@@ -15,7 +15,7 @@ public:
     void tick() override;
     void markInactive(size_t interactionId);
     inline const auto &getConstActiveInteractions() const { return this->activeInteractionsMap; }
-    void addInteraction(std::unique_ptr<Interaction> &&interaction);
+    size_t addInteraction(std::unique_ptr<Interaction> &&interaction);
 
 private:
     std::unordered_map<size_t, std::unique_ptr<Interaction>> activeInteractionsMap;

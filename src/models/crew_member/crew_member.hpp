@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <vector>
 #include "skill.hpp"
 #include "associated_rooms.hpp"
@@ -38,6 +39,8 @@ public:
 
     inline const std::optional<size_t> &getCurrentRoomId() { return this->associatedRooms.getCurrentRoom(); }
     inline AssociatedRooms &getAssociatedRooms() { return this->associatedRooms; }
+    inline const auto &getConstInteractions() const { return this->interactions; }
+    inline auto &getInteractions() { return this->interactions; }
 
 private:
     size_t        id;
@@ -46,6 +49,7 @@ private:
     inline static size_t next_id = 0;
     std::map<SkillType, size_t> skills;
     AssociatedRooms associatedRooms;
+    std::unordered_set<size_t> interactions = std::unordered_set<size_t>(2);
 };
 
 #endif // !CREW_MEMBER_HPP

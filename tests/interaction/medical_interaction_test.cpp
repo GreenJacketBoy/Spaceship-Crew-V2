@@ -1,6 +1,8 @@
 #include <cstddef>
 #include <gtest/gtest.h>
+#include <memory>
 #include <optional>
+#include <string>
 #include "corridor.hpp"
 #include "airlock.hpp"
 #include "crew_member_moved_event.hpp"
@@ -8,6 +10,7 @@
 #include "event_manager.hpp"
 #include "game_state.hpp"
 #include "get_crew_member.hpp"
+#include "get_interaction.hpp"
 #include "get_room.hpp"
 #include "medical_interaction.hpp"
 #include "room_add_adjacent_room_event.hpp"
@@ -49,6 +52,8 @@
  \
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1); \
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3); \
+    ASSERT_TRUE(util::getCrewMember(unusedHealer).value()->getConstInteractions().empty()); \
+    auto &interactionManager = GameState::getInstance().getInteractionManager(); \
 
 
 TEST(MedicalInteraction, CanMoveMedbayNotRequiredNoEmergency) {
@@ -60,29 +65,54 @@ TEST(MedicalInteraction, CanMoveMedbayNotRequiredNoEmergency) {
     std::optional<size_t> ticksBeforeDeath;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    ASSERT_FALSE(interactionManager->getConstActiveInteractions().contains(interactionId)); // no tick() call yet = not yet added
+    interactionManager->tick();
+    ASSERT_TRUE(interactionManager->getConstActiveInteractions().contains(interactionId));
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    ASSERT_TRUE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_TRUE(util::getCrewMember(unusedHealer).value()->getConstInteractions().empty());
+
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getConstInteractions().size(), 1);
+    ASSERT_TRUE(util::getCrewMember(injured).value()->getConstInteractions().contains(medicalInteraction->getId()));
+    ASSERT_TRUE(util::getCrewMember(unusedHealer).value()->getConstInteractions().empty());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergency) {
@@ -94,32 +124,57 @@ TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergency) {
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 10);
+    ASSERT_TRUE(medicalInteraction->isActive());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 9);
+    ASSERT_TRUE(medicalInteraction->isActive());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 8);
+    ASSERT_TRUE(medicalInteraction->isActive());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CannotMoveMedbayNotRequiredNoEmergency) {
@@ -131,23 +186,42 @@ TEST(MedicalInteraction, CannotMoveMedbayNotRequiredNoEmergency) {
     std::optional<size_t> ticksBeforeDeath;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CannotMoveMedbayNotRequiredWithEmergency) {
@@ -159,25 +233,44 @@ TEST(MedicalInteraction, CannotMoveMedbayNotRequiredWithEmergency) {
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 10);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 9);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CannotMoveMedbayRequiredWithEmergency) {
@@ -189,39 +282,76 @@ TEST(MedicalInteraction, CannotMoveMedbayRequiredWithEmergency) {
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 10);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 9);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_2);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 8);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        std::string("Getting carried by Crew Member #" + std::to_string(unusedHealer) + " to nearest Medbay; Requires level 5 medical assistance").c_str()
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("Carrying Crew Member #" + std::to_string(injured) + " to nearest Medbay").c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_4);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 7);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 7);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        std::string("Getting carried by Crew Member #" + std::to_string(unusedHealer) + " to nearest Medbay; Requires level 5 medical assistance").c_str()
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("Carrying Crew Member #" + std::to_string(injured) + " to nearest Medbay").c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
     
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_4);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergencyMedbayUnreachable) {
@@ -235,28 +365,39 @@ TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergencyMedbayUnreachable) {
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     for (size_t i = 10; i > 0; i--) {
     
         ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
         ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-        ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-        ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), i);
+        ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+        ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), i);
+        ASSERT_STREQ(
+            util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+            "Going to nearest Medbay; Requires level 5 medical assistance"
+        );
+        ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+        ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+        ASSERT_TRUE(medicalInteraction->isActive());
         
-        medicalInteraction.tick();
+        interactionManager->tick();
     }
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_TRUE(medicalInteraction.getTicksBeforeDeath());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 0);
+    ASSERT_TRUE(medicalInteraction->getTicksBeforeDeath());
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 0);
 
     ASSERT_TRUE(util::getCrewMember(injured));
     
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_FALSE(util::getCrewMember(injured));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergencyOutsideOfShip) {
@@ -270,38 +411,66 @@ TEST(MedicalInteraction, CanMoveMedbayRequiredWithEmergencyOutsideOfShip) {
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     CrewMemberMovedPayload movePayload = {injured, room_1, std::nullopt};
     GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(movePayload);
     
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 10);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 9);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 8);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 7);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 7);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Going to nearest Medbay; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CannotMoveMedbayRequiredWithEmergencyOutsideOfShip) {
@@ -315,50 +484,105 @@ TEST(MedicalInteraction, CannotMoveMedbayRequiredWithEmergencyOutsideOfShip) {
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     CrewMemberMovedPayload movePayload = {injured, room_1, std::nullopt};
     GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(movePayload);
     
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 10);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 9);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 8);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_1);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 7);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 7);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        std::string("Getting carried by Crew Member #" + std::to_string(unusedHealer) + " to nearest Medbay; Requires level 5 medical assistance").c_str()
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("Carrying Crew Member #" + std::to_string(injured) + " to nearest Medbay").c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_2);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_2);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 6);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 6);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        std::string("Getting carried by Crew Member #" + std::to_string(unusedHealer) + " to nearest Medbay; Requires level 5 medical assistance").c_str()
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("Carrying Crew Member #" + std::to_string(injured) + " to nearest Medbay").c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_4);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 5);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 5);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        std::string("Getting carried by Crew Member #" + std::to_string(unusedHealer) + " to nearest Medbay; Requires level 5 medical assistance").c_str()
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("Carrying Crew Member #" + std::to_string(injured) + " to nearest Medbay").c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_DOUBLE_EQ(util::getCrewMember(injured).value()->getCurrentRoomId().value(), room_4);
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_4);
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
 
 TEST(MedicalInteraction, CannotMoveMedbayNotRequiredWithEmergencyOutsideOfShip) {
@@ -372,32 +596,58 @@ TEST(MedicalInteraction, CannotMoveMedbayNotRequiredWithEmergencyOutsideOfShip) 
     std::optional<size_t> ticksBeforeDeath = 10;
     Injury injury = Injury::UNSPECIFIED;
 
-    MedicalInteraction medicalInteraction = MedicalInteraction(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury);
+    size_t interactionId = interactionManager->addInteraction(std::make_unique<MedicalInteraction>(injured, minimalMedicalLevel, canMove, isMedbayRequired, ticksBeforeDeath, injury));
+    interactionManager->tick();
+    const auto &medicalInteraction = (const std::unique_ptr<MedicalInteraction>&) interactionManager->getConstActiveInteractions().at(interactionId);
 
     CrewMemberMovedPayload movePayload = {injured, room_1, std::nullopt};
     GameState::getInstance().getEventManager()->getCrewMemberMovedEvent().emitEvent(movePayload);
     
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_3);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 10);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 10);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_FALSE(util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer));
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_DOUBLE_EQ(util::getCrewMember(unusedHealer).value()->getCurrentRoomId().value(), room_1);
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 9);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 9);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
-    ASSERT_DOUBLE_EQ(medicalInteraction.getTicksBeforeDeath().value(), 8);
+    ASSERT_DOUBLE_EQ(medicalInteraction->getTicksBeforeDeath().value(), 8);
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(injured).value(),
+        "Unable to move, awaiting help; Requires level 5 medical assistance"
+    );
+    ASSERT_STREQ(
+        util::getConstInteraction(interactionId).value()->getCrewMemberStatus(unusedHealer).value(),
+        std::string("On the way to heal Crew Member #" + std::to_string(injured)).c_str()
+    );
+    ASSERT_TRUE(medicalInteraction->isActive());
 
-    medicalInteraction.tick();
+    interactionManager->tick();
 
     ASSERT_FALSE(util::getCrewMember(injured).value()->getCurrentRoomId());
     ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getCurrentRoomId());
-    ASSERT_FALSE(medicalInteraction.getTicksBeforeDeath());
+    ASSERT_FALSE(util::getCrewMember(injured).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getCrewMember(unusedHealer).value()->getConstInteractions().contains(interactionId));
+    ASSERT_FALSE(util::getConstInteraction(interactionId));
 }
-
-// These tests don't test if it is correctly removed from the InteractionManager's active Interactions when added using it

@@ -3,6 +3,7 @@
 
 #include "crew_member_deleted_event.hpp"
 #include "crew_member_skill_updated_event.hpp"
+#include "crew_member_status_updated_event.hpp"
 #include "crew_member_unselected_event.hpp"
 #include "room_add_adjacent_room_event.hpp"
 #include "room_crew_capacity_updated_event.hpp"
@@ -42,6 +43,7 @@ public:
     inline CrewMemberSkillUpdatedEvent &getCrewMemberSkillUpdatedEvent() { return this->crewMemberSkillUpdatedEvent; }
     inline RoomAddAdjacentRoomEvent &getRoomAddAdjacentRoomEvent() { return this->roomAddAdjacentRoomEvent; }
     inline RoomRemoveAdjacentRoomEvent &getRoomRemoveAdjacentRoomEvent() { return this->roomRemoveAdjacentRoomEvent; }
+    inline CrewMemberStatusUpdatedEvent &getCrewMemberStatusUpdatedEvent() { return this->crewMemberStatusUpdatedEvent; }
 
 private:
     CreateRoomEvent createRoomEvent;
@@ -63,6 +65,7 @@ private:
     CrewMemberSkillUpdatedEvent crewMemberSkillUpdatedEvent;
     RoomAddAdjacentRoomEvent roomAddAdjacentRoomEvent;
     RoomRemoveAdjacentRoomEvent roomRemoveAdjacentRoomEvent;
+    CrewMemberStatusUpdatedEvent crewMemberStatusUpdatedEvent;
 };
 
 #endif // !EVENT_MANAGER_HPP

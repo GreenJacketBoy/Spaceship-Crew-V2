@@ -1,11 +1,15 @@
+#include "crew_member_status_updated_event.hpp"
 #include "game_state.hpp"
-#include "crew_member.hpp"
+#include "medical_interaction.hpp"
 #include "room.hpp"
 #include "room_type.hpp"
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QAbstractListModel>
+#include <cassert>
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <qobject.h>
 #include <qqmlcontext.h>
 
@@ -27,16 +31,15 @@ int main(int argc, char *argv[])
     idToRoom_map.insert({room4->getId(), std::move(room4)});
     idToRoom_map.insert({room5->getId(), std::move(room5)});
 
-    auto crew1 = std::unique_ptr<CrewMember>(new CrewMember( "James", "Pilot", {}));
-    std::map<size_t, std::unique_ptr<CrewMember>> idToCrewMember_map;
-    idToCrewMember_map.insert({crew1->getId(), std::move(crew1)});
-
     GameState *gameState = &GameState::getInstance();
 
     gameState->triggerSubscriptions();
-
     gameState->getSpaceShip().get()->value().getRoomMap().swap(idToRoom_map);
-    gameState->getSpaceShip().get()->value().getCrewMap().swap(idToCrewMember_map);
+
+    auto crewMemberId = gameState->getEventManager()->getCreateCrewMemberEvent().createCrewMember("James", "Pilot", std::nullopt, {});
+    assert(!crewMemberId);
+    gameState->getInteractionManager()->addInteraction(std::make_unique<MedicalInteraction>(crewMemberId.value(), 5, true, false, std::nullopt, Injury::RAPHAEL_GLUCKSMANN));
+    gameState->getInteractionManager()->tick();
 
     engine.rootContext()->setContextProperty("roomListModel", gameState->getRoomListModel().get());
     engine.rootContext()->setContextProperty("crewListModel", gameState->getCrewListModel().get());
@@ -52,6 +55,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("skillsCrewMemberDetailsModel", gameState->getSkillsCrewMemberDetailsModel().get());
     engine.rootContext()->setContextProperty("editCurrentRoomModel", gameState->getEditCurrentRoomModel().get());
     engine.rootContext()->setContextProperty("editRoomTypeModel", gameState->getEditRoomTypeModel().get());
+    engine.rootContext()->setContextProperty("statusCrewMemberDetailsModel", gameState->getStatusCrewMemberDetailsModel().get());
     engine.rootContext()->setContextProperty("infoRoomDetailsMap", gameState->getInfoRoomDetailsMap().get());
     engine.rootContext()->setContextProperty("infoCrewMemberDetailsMap", gameState->getInfoCrewMemberDetailsMap().get());
     engine.rootContext()->setContextProperty("selectedEntitiesMap", gameState->getSelectedEntitiesMap().get());

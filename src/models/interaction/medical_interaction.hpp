@@ -5,6 +5,7 @@
 #include "interaction_template.hpp"
 #include <cstddef>
 #include <optional>
+#include <string>
 
 enum class Injury {
     UNSPECIFIED,
@@ -27,6 +28,9 @@ public:
     void tick() override;
     const auto &getTicksBeforeDeath() const { return ticksBeforeDeath; }
     inline size_t getId() const override { return this->interactionIndentifier.getId(); }
+    std::optional<const char *> getCrewMemberStatus(size_t crewMemberId) const override;
+    inline std::optional<const char *> getRoomStatus(size_t crewMemberId) const override { return std::nullopt; }
+    inline bool isActive() const override { return this->active; }
 
 private:
     InteractionIdentifier interactionIndentifier; // auto unique id for all Interactions without inheritance
@@ -37,6 +41,16 @@ private:
     std::optional<size_t> ticksBeforeDeath;
     Injury injury{};
     std::optional<size_t> healerCrewMemberId{};
+    std::string healerStatus;
+    std::string injuredStatus;
+    bool active{};
+
+private:
+    void setHealer(size_t newHealerId);
+    void unsetHealer();
+    void injuredStatusUpdated();
+    void healerStatusUpdated();
+    void deleteInteraction();
 };
 
 #endif // !MEDICAL_INTERACTION_HPP

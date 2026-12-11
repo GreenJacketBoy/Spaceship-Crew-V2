@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <unordered_set>
 
 namespace util {
     template<typename T, util::Numeric Size> 
@@ -16,6 +17,16 @@ namespace util {
             i++;
         }
         return std::nullopt; // OOOOH MAGAWD
+    }
+
+    template<typename T, util::Numeric Size> 
+    inline const std::optional<const T*> atIndex(const std::unordered_set<T> &set, Size index) {
+        Size i = 0;
+        for (const auto &item: set) {
+            if (index == i) return std::addressof(item);
+            i++;
+        }
+        return std::nullopt;
     }
 
     template<typename Key, typename Value, util::Numeric Size> 
