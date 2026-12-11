@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
     gameState->getSpaceShip().get()->value().getRoomMap().swap(idToRoom_map);
 
     auto crewMemberId = gameState->getEventManager()->getCreateCrewMemberEvent().createCrewMember("James", "Pilot", std::nullopt, {});
-    assert(!crewMemberId);
+    assert(crewMemberId);
     gameState->getInteractionManager()->addInteraction(std::make_unique<MedicalInteraction>(crewMemberId.value(), 5, true, false, std::nullopt, Injury::RAPHAEL_GLUCKSMANN));
     gameState->getInteractionManager()->tick();
 
