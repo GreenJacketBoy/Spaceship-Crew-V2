@@ -1,4 +1,4 @@
-#include "crew_member_status_updated_event.hpp"
+#include "engineering_interaction.hpp"
 #include "game_state.hpp"
 #include "medical_interaction.hpp"
 #include "room.hpp"
@@ -36,9 +36,10 @@ int main(int argc, char *argv[])
     gameState->triggerSubscriptions();
     gameState->getSpaceShip().get()->value().getRoomMap().swap(idToRoom_map);
 
-    auto crewMemberId = gameState->getEventManager()->getCreateCrewMemberEvent().createCrewMember("James", "Pilot", std::nullopt, {});
+    auto crewMemberId = gameState->getEventManager()->getCreateCrewMemberEvent().createCrewMember("James", "Pilot", 0, {});
     assert(crewMemberId);
-    gameState->getInteractionManager()->addInteraction(std::make_unique<MedicalInteraction>(crewMemberId.value(), 5, true, false, std::nullopt, Injury::RAPHAEL_GLUCKSMANN));
+    gameState->getInteractionManager()->addInteraction(std::make_unique<EngineeringInteraction>(0, 0, 7, EngineeringDetail::UNSPECIFIED));
+    gameState->getInteractionManager()->tick();
     gameState->getInteractionManager()->tick();
 
     engine.rootContext()->setContextProperty("roomListModel", gameState->getRoomListModel().get());
@@ -56,6 +57,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("editCurrentRoomModel", gameState->getEditCurrentRoomModel().get());
     engine.rootContext()->setContextProperty("editRoomTypeModel", gameState->getEditRoomTypeModel().get());
     engine.rootContext()->setContextProperty("statusCrewMemberDetailsModel", gameState->getStatusCrewMemberDetailsModel().get());
+    engine.rootContext()->setContextProperty("statusRoomDetailsModel", gameState->getStatusRoomDetailsModel().get());
     engine.rootContext()->setContextProperty("infoRoomDetailsMap", gameState->getInfoRoomDetailsMap().get());
     engine.rootContext()->setContextProperty("infoCrewMemberDetailsMap", gameState->getInfoCrewMemberDetailsMap().get());
     engine.rootContext()->setContextProperty("selectedEntitiesMap", gameState->getSelectedEntitiesMap().get());

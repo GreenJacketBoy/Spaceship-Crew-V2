@@ -10,6 +10,7 @@ add_library(SpaceshipCrewV2_Lib
         models/space_ship/q_models/crew_list_model.cpp
         models/game_state/game_state.cpp
         models/interaction/medical_interaction.cpp
+        models/interaction/engineering_interaction.cpp
         models/interaction/interaction_manager.cpp
         models/event_manager/events/create_crew_member_event.cpp
         models/event_manager/events/create_room_event.cpp
@@ -31,6 +32,7 @@ add_library(SpaceshipCrewV2_Lib
         models/event_manager/events/room_info/room_size_updated_event.cpp
         models/event_manager/events/room_info/room_storage_capacity_updated_event.cpp
         models/event_manager/events/room_info/room_type_updated_event.cpp
+        models/event_manager/events/room_info/room_status_updated_event.cpp
         qml/q_models/add_adjacent_room_model.cpp
         qml/q_models/adjacent_rooms_list_create_room.cpp
         qml/q_models/add_skill_model.cpp
@@ -50,6 +52,7 @@ add_library(SpaceshipCrewV2_Lib
         qml/q_models/crew_member_details_add_skill_map.cpp
         qml/q_models/room_details_edit_adjacent_rooms_map.cpp
         qml/q_models/status_crew_member_details_model.cpp
+        qml/q_models/status_room_details_model.cpp
         util/get_room.cpp
         util/get_room_list.cpp
         util/get_crew_list.cpp

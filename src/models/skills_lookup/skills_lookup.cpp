@@ -40,7 +40,7 @@ std::optional<CrewMember *> SkillsLookup::getFreeCrewMember_EqualOrAbove(SkillTy
         auto optionalCrewList = util::getCrewList();
         if (!optionalCrewList) return std::nullopt;
         for (auto &[_, crewMember] : *optionalCrewList.value()) {
-            if (crewMember) crewMember.get();
+            if (crewMember) return crewMember.get();
         }
         return std::nullopt;
     }

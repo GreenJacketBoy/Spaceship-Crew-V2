@@ -287,6 +287,26 @@ Column {
                 text: "name: " + infoRoomDetailsMap.name
             }
 
+            Column { 
+                width: parent.width
+                Text { text: ("Status: " + (statusList.count == 0 ? "No Status" : "")) } 
+
+                ListView {
+                    id: statusList
+                    width: parent.width
+                    height: contentHeight
+                    model: statusRoomDetailsModel
+                    delegate: 
+                        Text {
+                            id: statusTextId
+                            width: statusList.width
+                            wrapMode: Text.Wrap
+                            text: "  " + model.status
+                        }
+                }
+            }
+
+
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap

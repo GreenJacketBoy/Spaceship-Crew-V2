@@ -13,8 +13,6 @@
 #include <optional>
 #include <string>
 
-#define LARGEST_STRING_SIZE 1
-
 MedicalInteraction::MedicalInteraction(
     size_t injuredCrewMemberId,
     size_t minimalMedicalLevel, 
@@ -33,8 +31,8 @@ MedicalInteraction::MedicalInteraction(
     auto optionalInjured = util::getCrewMember(this->injuredCrewMemberId);
     if (!optionalInjured) return;
     optionalInjured.value()->getInteractions().insert(this->getId());
-    CrewMemberStatusUpdatedPayload payload = {this->injuredCrewMemberId, this->getId()};
-    GameState::getInstance().getEventManager()->getCrewMemberStatusUpdatedEvent().emitEvent(payload);
+    // CrewMemberStatusUpdatedPayload payload = {this->injuredCrewMemberId, this->getId()};
+    // GameState::getInstance().getEventManager()->getCrewMemberStatusUpdatedEvent().emitEvent(payload);
     if (this->canMove) this->injuredStatus.assign("Going to nearest Medbay; Requires level ").append(std::to_string(this->minimalMedicalLevel)).append(" medical assistance");
     else this->injuredStatus.assign("Unable to move, awaiting help; Requires level ").append(std::to_string(this->minimalMedicalLevel)).append(" medical assistance");
     this->injuredStatusUpdated();
@@ -171,8 +169,6 @@ void MedicalInteraction::setHealer(size_t newHealerId) {
     auto optionalHealer = util::getCrewMember(newHealerId);
     if (!optionalHealer) return;
     optionalHealer.value()->getInteractions().insert(this->getId());
-    CrewMemberStatusUpdatedPayload payload = {newHealerId, this->getId()};
-    GameState::getInstance().getEventManager()->getCrewMemberStatusUpdatedEvent().emitEvent(payload);
     this->healerCrewMemberId = newHealerId;
 }
 

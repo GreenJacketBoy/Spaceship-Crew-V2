@@ -9,6 +9,7 @@ add_executable(spaceship_test
     pathfind_test.cpp
     pathfind_room_type_test.cpp
     interaction/medical_interaction_test.cpp
+    interaction/engineering_interaction_test.cpp
     interaction/interaction_manager_test.cpp
 )
 

@@ -23,4 +23,5 @@ void GameState::triggerSubscriptions() {
     if (this->roomDetailsEditAdjacentRoomsMap) this->roomDetailsEditAdjacentRoomsMap->triggerSubscriptions();
     // if (this->skillsLookup) this->skillsLookup->triggerSubscriptions();
     if (this->statusCrewMemberDetailsModel) this->statusCrewMemberDetailsModel->triggerSubscriptions();
+    if (this->statusRoomDetailsModel) this->statusRoomDetailsModel->triggerSubscriptions();
 }

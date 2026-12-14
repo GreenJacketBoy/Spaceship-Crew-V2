@@ -11,6 +11,7 @@
 #include "room_name_updated_event.hpp"
 #include "room_remove_adjacent_room_event.hpp"
 #include "room_size_updated_event.hpp"
+#include "room_status_updated_event.hpp"
 #include "room_storage_capacity_updated_event.hpp"
 #include "room_type_updated_event.hpp"
 #include "create_crew_member_event.hpp"
@@ -44,6 +45,7 @@ public:
     inline RoomAddAdjacentRoomEvent &getRoomAddAdjacentRoomEvent() { return this->roomAddAdjacentRoomEvent; }
     inline RoomRemoveAdjacentRoomEvent &getRoomRemoveAdjacentRoomEvent() { return this->roomRemoveAdjacentRoomEvent; }
     inline CrewMemberStatusUpdatedEvent &getCrewMemberStatusUpdatedEvent() { return this->crewMemberStatusUpdatedEvent; }
+    inline RoomStatusUpdatedEvent &getRoomStatusUpdatedEvent() { return this->roomStatusUpdatedEvent; }
 
 private:
     CreateRoomEvent createRoomEvent;
@@ -66,6 +68,7 @@ private:
     RoomAddAdjacentRoomEvent roomAddAdjacentRoomEvent;
     RoomRemoveAdjacentRoomEvent roomRemoveAdjacentRoomEvent;
     CrewMemberStatusUpdatedEvent crewMemberStatusUpdatedEvent;
+    RoomStatusUpdatedEvent roomStatusUpdatedEvent;
 };
 
 #endif // !EVENT_MANAGER_HPP

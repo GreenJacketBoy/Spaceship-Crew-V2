@@ -26,7 +26,7 @@ public:
 
     /** method to be called at each game tick */
     void tick() override;
-    const auto &getTicksBeforeDeath() const { return ticksBeforeDeath; }
+    inline const auto &getTicksBeforeDeath() const { return ticksBeforeDeath; }
     inline size_t getId() const override { return this->interactionIndentifier.getId(); }
     std::optional<const char *> getCrewMemberStatus(size_t crewMemberId) const override;
     inline std::optional<const char *> getRoomStatus(size_t crewMemberId) const override { return std::nullopt; }
